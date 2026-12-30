@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RFL Alpha 01</title>
+<meta name="claude:search" content="RFL, Alpha 01, a playable browser game: a top-down squad roguelite. Lead a small team into bases that fight back, sneak or storm, reach the portal and hold the line. Keyboard and mouse, touch or gamepad.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#0a0e16;color:#e7eff5;overflow:hidden;font:500 16px/1.5 Outfit,system-ui,sans-serif;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#hud{pointer-events:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px}
+button:focus-visible{outline:2px solid #ffdf79;outline-offset:2px}
+#info{position:fixed;top:8px;left:10px;background:#1a2538;padding:0 16px}
+.touch #info{left:auto;right:10px;width:44px;padding:0}
+#card{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;background:#080d15e6}
+#card[hidden]{display:none}
+#card>div{width:min(560px,100% - 40px);padding:24px 0}
+h1{font-size:32px;line-height:1.1;margin:0 0 12px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;margin:0 0 20px}
+dt{color:#76e8b3}dd{margin:0}
+#cost{color:#b9c8d6;font-variant-numeric:tabular-nums;min-height:3em}
+#card button{background:#76e8b3;color:#0b1a16;padding:0 28px;font-weight:650}
+#fail{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+#fail[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas><canvas id="hud"></canvas>
+<button id="info" aria-label="Controls and cost">Controls</button>
+<div id="card" hidden><div role="dialog" aria-label="Controls and cost">
+<h1>Controls</h1>
+<dl id="keys"></dl>
+<p id="cost"></p>
+<button id="back">Back to the game</button>
+</div></div>
+<p id="fail" hidden></p>
+<script src="game.js"></script>
+<script src="host.js"></script>
+</body>
+</html>

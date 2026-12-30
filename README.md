@@ -1,17 +1,30 @@
-# RFL Alpha 01
+# RFL · Alpha 01
 
-RFL is a tactical top-down squad shooter and roguelite from [RealityFractureLabs](https://rfl.fi/).
+RFL is an experimental tactical action game combining squad combat, procedural levels, exploration and survival. Alpha 01 includes a procedural run and two authored missions, The Compound and The Gate. Multiplayer is experimental and may contain lag and synchronization bugs.
 
-[Report a bug](https://github.com/RealityFractureLabs/rfl/issues/new?template=bug_report.md) · [Search existing reports](https://github.com/RealityFractureLabs/rfl/issues)
+[Game page](https://rfl.fi/game/) · [Iris Games listing](https://games.iris.to/npub1cljl4gszy56csyvpgq0t9rvvmtrkspcrxu0kszwwe3t2rqgw9xhqfrqj6v/rfl) · [Play Alpha 01](https://games.iris.to/npub1cljl4gszy56csyvpgq0t9rvvmtrkspcrxu0kszwwe3t2rqgw9xhqfrqj6v/rfl/play)
 
-## Testing two-player co-op
+![A squad advancing through a wooded part of The Compound](docs/compound.png)
 
-When testing a co-op build, tell us where you played. Was it The Range, The Compound, The Gate or a normal run? Compare what the host and guest see. After a retry, reconnect, or level change, check whether both players kept their progress and received the expected rewards.
+## Build
 
-## Reporting a bug
+Use the Rust 1.100.1 toolchain in rust-toolchain.toml with the wasm32-unknown-unknown target. Bash runs the build script. The game has no Cargo crate dependencies.
 
-1. Search **Issues** for the same problem. Add details to a matching report or choose **New issue** and select **RFL bug report**.
-2. Keep the title spoiler-free. Include the build, location, steps to reproduce, and what you expected to happen.
-3. For co-op, describe both players’ views. If joining failed, say where it stopped.
+```sh
+bash scripts/build.sh
+rustc src/game.rs --edition 2021 --test -O -o /tmp/rfl-alpha-tests
+/tmp/rfl-alpha-tests
+bash scripts/check.sh
+```
 
-Leave out invite links, keys, personal saves, and raw logs. Crop player names and the address bar out of screenshots.
+The check script also needs Python 3 and wasm-tools. Node.js runs scripts/input.mjs and scripts/perf.mjs. The build writes stage/game.wasm. The two-file Iris runtime is stage/game.json and stage/game.wasm. Run `sh scripts/preview.sh` after the build, then serve `target/preview` on a local HTTP server.
+
+The Iris version is **0.103.0**. This export comes from development commit `c8bca156ed4b250bffd75f821af3b3d53feb435c`. See [release notes](RELEASE.md) for the artifact hash.
+
+## Feedback
+
+In co-op, close the Iris multiplayer panel after your guest connects, then select a mode. Include the version, device, game mode and reproduction steps when reporting a problem. See [Contributing](CONTRIBUTING.md).
+
+## Rights
+
+See [rights and attribution](RIGHTS.md) for the source, artwork and branding terms.
