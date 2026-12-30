@@ -94,7 +94,7 @@ const STEP_RENDER: u32 = 1;
 const STEP_SAVE: u32 = 4;
 const STEP_POINTS: u32 = 128;
 /// Shown on screen; `haps.toml` has the same with a zero after it.
-pub const VERSION: &str = "0.103";
+pub const VERSION: &str = "0.104";
 const SAVE_WORDS: usize = 128;
 const SAVE_MAGIC: u32 = 0x574c_4643; // "CFLW"
 const SAVE_VERSION: u32 = 9;
@@ -932,7 +932,7 @@ impl Game {
             raw.touches[n] = t;
             n += 1;
         }
-        if raw.nt == 0 { self.knife = false; self.pull = None; for s in self.touch_ui[..3].iter_mut() { s.0 = 0 } }
+        if raw.nt == 0 { self.seek = false; self.knife = false; self.pull = None; for s in self.touch_ui[..3].iter_mut() { s.0 = 0 } }
         raw.nt = n;
     }
 
@@ -1302,6 +1302,8 @@ impl Game {
         if let Some(p) = g.tap.filter(|_| lab) { c.aim = (self.view.ground(p, 0.45) - me).norm(); c.fire = true }
         if touch {
             self.lob_at = None;
+            self.hover.calm = if c.gun || c.fire || c.knife || c.seek || self.pull.is_some() || self.thrown.is_some() { 0.0 } else { self.hover.calm + dt };
+            self.step_finds(dt);
             // A thumb sweep of 110 px covers the full lob range.
             let map = |v: &view::View, d: V2| if d.len() < 9.0 { None } else { Some(me + v.dir(me, d) * (1.6 + (d.len() - 9.0) / 11.0)) };
             if let Some((a, b)) = self.pull {
@@ -1534,8 +1536,9 @@ impl Game {
         if self.shop { self.ui.hits_n = 0; self.shop_ui(w, h, u, raw.flags & F_TOUCH != 0) }
         // Which version this is, small, in the free corner of every screen.
         let v = Txt::new().s(style::NAME).s(" ").s(style::EDITION).s("   ").s(VERSION);
-        let v = if self.screen == Screen::Title && !self.shop && !self.art.has(art::WORDMARK) { v.s("   ").s(style::PENDING) } else { v };
-        self.ui.text(0, false, 10.0, h - 21.0, 13.0, c(crate::style::SOFT, 0.75), v.str());
+        if raw.flags & F_TOUCH == 0 || self.screen == Screen::Title && !self.shop {
+            self.ui.text(0, false, 10.0, h - 21.0, 13.0, c(crate::style::SOFT, 0.75), v.str());
+        }
         self.ui.end();
     }
 
@@ -1544,21 +1547,30 @@ impl Game {
         let (ui, art) = (&mut self.ui, &self.art);
         if art.has(art::BACKDROP) { let k = (w / 640.0).max(h / 360.0); art.draw(ui, art::BACKDROP, (w - 640.0 * k) * 0.5, (h - 360.0 * k) * 0.5, 640.0 * k, 360.0 * k, 1.0); }
         ui.rect(0.0, 0.0, w, h, c(crate::style::SCRIM, 0.62));
-        let wide = w > h * 1.05;
-        let bw = (250.0 * u).min(w - 48.0);
-        let bh = (50.0 * u).max(44.0);
-        let x = if wide { (w * 0.07).max(28.0) } else { (w - bw) * 0.5 };
+        let side = w >= 500.0 && h < 560.0;
+        let wide = side || w > h * 1.05 && w >= 700.0;
+        let mobile = touch || side || w < 600.0;
+        let bw = (250.0 * u).min(w - 48.0).min(if side { w * 0.41 } else { w });
+        let x = if side { (w * 0.05).min(42.0) } else if wide { w * 0.07 } else { (w - bw) * 0.5 };
         let al = if wide { 0 } else { 1 };
         let tx = if wide { x } else { w * 0.5 };
         let live = self.snap.live;
         let rows = if live { 5.0 } else { 4.0 };
-        let ts = (66.0 * u).min(w * 0.135).min(h * 0.17);
-        let total = ts * 1.1 + 60.0 * u + rows * (bh + 10.0);
-        let mut y = ((h - total) * 0.46).max(48.0);
-        if !wide || w - x - bw <= 282.0 {
-            let reserve = (w - 16.0).min(368.0) * 0.336 + if self.rec.runs > 0 { 32.0 } else { 6.0 };
-            y = y.min(h - total + 20.0 * u - reserve).max(12.0);
-        }
+        let gap = if h < 430.0 { 5.0 } else { 10.0 };
+        let notice_w = if side { (w - x - bw - 28.0).min(368.0) } else { (w - 20.0).min(368.0) };
+        let extra = if mobile { 55.0 } else { 0.0 };
+        let reserve = if side { 0.0 } else { notice_w * 0.336 + extra + 8.0 + if self.rec.runs > 0 { 26.0 } else { 0.0 } };
+        let room = h - reserve - 34.0;
+        let bh = (50.0 * u).max(44.0).min((room - 51.0) / rows - gap).max(36.0);
+        let head = room - rows * (bh + gap);
+        let caption = if head < 90.0 { 0.0 } else { 34.0 * u };
+        let ts = (66.0 * u).min(w * 0.135).min(h * 0.17).min((head - caption) / 1.18).max(20.0);
+        let total = ts * 1.14 + caption + rows * (bh + gap);
+        let desktop = !mobile && h >= 640.0;
+        let mut y = if desktop {
+            let extent = ts * 1.1 + 60.0 * u + rows * (bh + 10.0);
+            ((h - extent) * 0.46).max(48.0)
+        } else { 8.0 + ((room - total) * 0.46).max(0.0) };
         // The name: a picture once there is one, plain type until then.
         let mark = (bw.min(ts * 1.1 * 320.0 / 88.0), ts * 1.1);
         if !art.draw(ui, art::WORDMARK, if wide { x } else { (w - mark.0) * 0.5 }, y, mark.0, mark.0 * 88.0 / 320.0, 1.0) {
@@ -1569,43 +1581,44 @@ impl Game {
             ui.text(0, false, x + across + 18.0 * u, y + ts * 0.36, 19.0 * u, c(crate::style::TEXT, 0.92), style::EDITION);
         }
         y += ts * 1.14;
-        ui.text(al, false, tx, y, 17.0 * u, c(crate::style::TEXT, 0.92), "Break into their base before the portal opens.");
-        y += 40.0 * u;
+        if caption > 0.0 {
+            ui.text(al, false, tx, y, (17.0 * u).min(if side { (bw + 8.0) / 22.0 } else { (w - 18.0) / 23.0 }), c(crate::style::TEXT, 0.92), if side { "Reach the portal." } else { "Break into their base before the portal opens." });
+            y += if desktop { 40.0 * u } else { caption };
+        }
         if live {
             let t = Txt::new().s("Continue: base ").i(self.snap.wave as i64);
             ui.button(B_CONT, x, y, bw, bh, t.str(), 19.0 * u, true);
-            y += bh + 10.0;
+            y += bh + gap;
         }
         ui.button2(B_RUN, x + (bw - 8.0) * 0.5 + 8.0, y, (bw - 8.0) * 0.5, bh, "With a team", "The same, take 1 to 4", 15.5 * u, false);
         ui.button2(B_PLAY, x, y, (bw - 8.0) * 0.5, bh, "New run", "Base after base, alone", 15.5 * u, !live);
-        y += bh + 10.0;
+        y += bh + gap;
         let half = (bw - 8.0) * 0.5;
         ui.button2(B_SITE, x, y, half, bh, "The compound", "Sneak, with a team", 15.5 * u, false);
         ui.button2(mission::B_GATE, x + half + 8.0, y, half, bh, story::MISSION, "Hold the line", 15.5 * u, false);
-        y += bh + 10.0;
+        y += bh + gap;
         let third = (bw - 16.0) / 3.0;
         ui.button2(B_RANGE, x, y, third, bh, "Range", "Practise", 15.0 * u, false);
         ui.button2(B_LAB, x + third + 8.0, y, third, bh, "Lab", "Physics", 15.0 * u, false);
         ui.button2(forge_ui::B_SHOP, x + (third + 8.0) * 2.0, y, third, bh, "Workshop", "Weapons", 15.0 * u, false);
-        y += bh + 10.0;
+        y += bh + gap;
         // Two humans, in a private game: Iris opens its own multiplayer panel.
         ui.button2(B_FRIEND, x, y, bw, bh, "Play with a friend", "Iris co-op   rfl.fi", 15.5 * u, false);
-        y += bh + 6.0;
-        let nw = (w - 16.0).min(368.0);
-        if wide && y + 145.0 > h && w - x - bw > 282.0 {
-            let width = nw.min(w - x - bw - 22.0);
-            ui.network_notice(w - 10.0 - width * 0.5, (h - 124.0) * 0.5, width);
-            y += 8.0;
-        } else {
-            let cx = if wide { x + bw * 0.5 } else { w * 0.5 };
-            y = ui.network_notice(cx.max(nw * 0.5 + 6.0), y, nw) + 8.0;
+        y += bh + gap;
+        let cx = if side { (w + x + bw) * 0.5 } else if wide { (x + bw * 0.5).max(notice_w * 0.5 + 6.0) } else { w * 0.5 };
+        if side { y = ((h - notice_w * 0.336 - extra) * 0.5).max(40.0) }
+        y = ui.network_notice(cx, y, notice_w);
+        if mobile {
+            ui.rect(cx - notice_w * 0.5, y, notice_w, 55.0, c(0x050e18, 0.94));
+            ui.text(1, true, cx, y + 5.0, 14.0, c(crate::style::ACCENT, 1.0), "Mobile support is experimental");
+            ui.text(1, false, cx, y + 25.0, 13.0, INK, if self.gest.swap { "Move on the right. Aim and fire on the left." } else { "Move on the left. Aim and fire on the right." });
+            y += 55.0;
         }
         if self.rec.runs > 0 {
             let t = Txt::new().s("Best score ").i(self.rec.score as i64).s("   Bases cleared ").i(self.rec.wave as i64);
-            ui.text(al, false, tx, y, 14.0 * u, c(crate::style::SOFT, 1.0), t.str());
+            ui.text(1, false, cx, (y + 5.0).min(h - 44.0), 14.0 * u, c(crate::style::SOFT, 1.0), t.str());
         }
-        let s = if touch { "Left thumb moves, right thumb shoots" } else { names.str() };
-        if y + 44.0 * u < h - 24.0 { ui.text(al, false, tx, h - 44.0, 13.5 * u.min(1.1), c(crate::style::FAINT, 1.0), s) }
+        if !mobile && y + 44.0 * u < h - 24.0 { ui.text(al, false, tx, h - 44.0, 13.5 * u.min(1.1), c(crate::style::FAINT, 1.0), names.str()) }
     }
 
     fn play_ui(&mut self, w: f32, h: f32, u: f32, raw: &Raw) {
@@ -1630,7 +1643,7 @@ impl Game {
         // a pill at the top left otherwise. Both corners stay clear of ours.
         let bx = w - b - if touch { 66.0 } else { 10.0 };
         let lx = if touch { 14.0 } else { 168.0 };
-        if !self.panel {
+        if !self.panel && self.co.role == 0 {
             let lit = ui.lit(B_PAUSE);
             ui.rect(bx, 8.0, b, b, c(if lit { crate::style::CONTROL_LIT } else { 0x1a2538 }, 0.85));
             ui.rect(bx + 15.0, 21.0, 5.0, 18.0, INK);
@@ -1687,7 +1700,7 @@ impl Game {
                 if !self.panel { ui.hit(B_PICK + i as u16, x - 7.0, y - 8.0, step - 2.0, 44.0, false) }
             }
             if let Some(k) = turn_k { let n = if site { world.mates[k].f as i64 + 1 } else { k as i64 + 1 }; ui.text(0, true, self.mouse.x + 13.0, self.mouse.y + 8.0, 17.0, c(if self.who == u8::MAX { 0x8dffd0 } else { 0xffffff }, 0.95), Txt::new().i(n).str()) }
-            if range && !world.range.bare() && !self.panel { ui.button(B_RAID, bx - 164.0, 8.0, 156.0, b, if touch { "Send an attack" } else { "N: send an attack" }, 15.0, false) }
+            if range && self.co.role != 2 && !world.range.bare() && !self.panel { ui.button(B_RAID, bx - 164.0, 8.0, 156.0, b, if touch { "Send an attack" } else { "N: send an attack" }, 15.0, false) }
             let t = Txt::new().i(world.score as i64);
             if !range && !site { ui.text(2, true, bx - 12.0, 11.0, 19.0 * u, INK, t.str()) }
             if self.marked { ui.text(2, false, bx - 12.0, 11.0 + 22.0 * u, 13.0 * u, c(0xffc14d, 1.0), "Lab physics") }

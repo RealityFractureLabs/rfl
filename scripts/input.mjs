@@ -253,7 +253,7 @@ check('a save from CROSSFLOW 0.101 goes on under the new name', () => {
   const old = JSON.parse(readFileSync(new URL('./fixtures/save-0.101.json', import.meta.url))), g = new Game().run(5);
   want(g.load(Uint32Array.from(old)), 'refused'); g.run(5); const now = g.save();
   for (let i = 0; i < old.length; i++) want(i === 2 || now[i] === old[i], `word ${i} changed from ${old[i]} to ${now[i]}`);
-  want(g.has('RFL') && g.has('Alpha 01') && !g.text().some(t => /crossflow/i.test(t.s)), 'wrong name on the title');
+  want(g.has('RFL') && g.has('Alpha 02') && !g.text().some(t => /crossflow/i.test(t.s)), 'wrong name on the title');
   g.click(...g.at('Continue: base 7')); g.run(30); want(g.has('Base 7'), 'does not go on');
 });
 check('focus loss holds a still frame and drops held input', () => {

@@ -808,6 +808,8 @@ impl Game {
     pub fn coop_allows(&self, id: u16) -> bool {
         match self.co.role {
             0 => true,
+            1 if self.co.mode == M_COMPOUND && matches!(id, crate::mission::B_MAP | crate::mission::B_SWITCH) => self.co.stop == 0,
+            1 if self.co.mode == M_GATE && (crate::mission::B_GATE_ID..crate::gate_ui::B_GATE_LAST).contains(&id) => self.co.stop == 0,
             1 => matches!(id, B_JUMP | B_KNIFE | B_SEEK | B_WEAPON | B_THROW | B_RAID | touch::B_LOB | touch::B_PUT | touch::B_SPIN | touch::B_STOP) || (B_ORDER..B_ORDER + 8).contains(&id) || (B_PICK..B_PICK + MAX_MATES as u16).contains(&id),
             _ => false,
         }
@@ -2015,20 +2017,27 @@ impl Game {
         let tag = if host { "Co-op: host" } else { "Co-op: guest" };
         // A small team strip below the squad. Leave alarms, the Iris overlay,
         // the radar and the existing weapon strip unobstructed.
-        let top = if h < 480.0 { 80.0 } else if w < 700.0 { 118.0 } else { 142.0 };
+        let touch = raw.flags & F_TOUCH != 0;
+        let mission_touch = touch && matches!(mode, M_COMPOUND | M_GATE);
+        let top = if mission_touch && self.view.portrait() { 90.0 }
+            else if mission_touch { 54.0 }
+            else if h < 480.0 { 80.0 } else if w < 700.0 { 118.0 } else { 142.0 };
         let mut line = crate::Txt::new().s(tag);
         if mode == M_RUN { line = line.s("   Tries ").i(vals[11] as i64) }
         if mode == M_GATE { line = line.s("   Parts ").i(vals[9] as i64) }
         if mode == M_COMPOUND { line = line.s("   Lines cut ").i(vals[8] as i64) }
-        let strip = if mode == M_RANGE { 114.0 } else { 186.0 };
-        let px = if mode == M_RANGE { w * 0.5 - strip * 0.5 } else { 10.0 };
+        let compact = mission_touch && !self.view.portrait() && w < 700.0;
+        let strip = if mode == M_RANGE { 114.0 } else if compact { 118.0 } else { 186.0 };
+        let px = if mode == M_RANGE { w * 0.5 - strip * 0.5 }
+            else if mission_touch && !self.view.portrait() { if w >= 700.0 { 334.0 } else { 330.0 } }
+            else { 10.0 };
         let mid = px + strip * 0.5;
         let fg = crate::ui::c(0x9fe8c8, 1.0);
         self.ui.rect(px, top - 4.0, strip, if mode == M_RANGE { 24.0 } else { 43.0 }, crate::ui::c(0x050e18, 0.88));
-        self.ui.text(1, true, mid, top, 13.0, fg, line.str());
+        self.ui.text(1, true, mid, top, if compact { 10.0 } else { 13.0 }, fg, line.str());
         if mode != M_RANGE {
             let team = crate::Txt::new().s("Standing ").i(vals[23] as i64).s("    Banked ").i(vals[14] as i64);
-            self.ui.text(1, false, mid, top + 18.0, 12.0, white, team.str());
+            self.ui.text(1, false, mid, top + 18.0, if compact { 10.0 } else { 12.0 }, white, team.str());
         }
         if self.co.role == 2 && self.co.built && !self.co.map_ok { self.ui.text(1, true, w * 0.5, h * 0.46, 13.0, crate::ui::c(0xff7a6a, 1.0), "Map differs from host") }
         let winner = if host { self.world.remote.owner } else { self.co.gowner };
@@ -2056,8 +2065,11 @@ impl Game {
                     self.ui.button(B_MODE + i as u16, x0 + i as f32 * (bw + 8.0), top + 26.0, bw, bh, name, 15.0 * u, i == 3);
                 }
                 self.ui.text(1, false, cx, top + 26.0 + bh + 6.0, 12.0, crate::ui::c(0xc4d2de, 0.9), "Choose what to play, or keep to the test ground");
+            } else if mission_touch {
+                let x = if mode == M_GATE { 260.0 } else { 170.0 };
+                self.ui.button(B_MENU, x, self.row_y, 54.0, 44.0, "Menu", 13.0, false);
             } else {
-                self.ui.button(B_MENU, 10.0, top + 44.0, bw.max(98.0), bh.max(40.0), "Menu (Tab)", 13.0 * u, false);
+                self.ui.button(B_MENU, 10.0, top + 44.0, bw.max(98.0), bh.max(40.0), if raw.flags & F_TOUCH == 0 { "Menu (Tab)" } else { "Menu" }, 13.0 * u, false);
             }
             if stop == PH_LOSS {
                 self.ui.rect(0.0, h * 0.30, w, h * 0.34, crate::ui::c(0x05080c, 0.72));
@@ -2088,13 +2100,17 @@ impl Game {
                     self.ui.button(B_UP + i as u16, x0 + i as f32 * (cw + 8.0), h * 0.28 + 44.0 * u, cw, bh * 1.3, label.str(), 15.0 * u, i == 0);
                 }
             }
-            if vals[2] == PH_TALK { self.ui.text(1, false, cx, h * 0.5 + 80.0, 13.0, crate::ui::c(0xffd84d, 1.0), "Talk: you answer for both (1 to 3)") }
+            if vals[2] == PH_TALK && raw.flags & F_TOUCH == 0 { self.ui.text(1, false, cx, h * 0.5 + 80.0, 13.0, crate::ui::c(0xffd84d, 1.0), "Talk: you answer for both (1 to 3)") }
         } else {
             // The guest's own controls, always in view, for a finger as well as a key.
+            if selecting {
+                self.ui.text(1, true, cx, h * 0.38, (20.0 * u).min(w / 22.0), white, "The host is choosing what to play");
+                return;
+            }
             let b = (40.0 * u).max(44.0);
             let x = w - b - 10.0;
             let on = self.co.use_on;
-            let by = if h < 480.0 { 130.0 } else if w < 700.0 { 172.0 } else { 274.0_f32.min(h * 0.39) };
+            let by = if h < 480.0 { 130.0_f32.min(h - 203.0) } else if mission_touch && self.view.portrait() { 216.0 } else if w < 700.0 { 172.0 } else { 274.0_f32.min(h * 0.39) };
             self.ui.button(B_USE_BTN, x, by, b, b, if on { "Use*" } else { "Use" }, 14.0 * u, on);
             if mode != M_RANGE {
                 self.ui.button(B_RELOAD_BTN, x - b - 6.0, by, b, b, "Rld", 13.0 * u, false);
@@ -2112,7 +2128,7 @@ impl Game {
             }
             // Throws: a third row, so that nothing above is covered. Next and Throw for a
             // finger, and what is carried and picked for everyone.
-            let ty = by + (b + 6.0) * 2.0;
+            let ty = by + (b + 6.0) * if mode == M_GATE { 2.0 } else { 1.0 };
             let kit = { let p = &self.world.pl; [p.nades, p.flashes, p.smokes, p.mines] };
             let sel = (self.toss as usize).min(3);
             self.ui.button(B_TOSS_NEXT, x - b - 6.0, ty, b, b, "Next", 12.0 * u, false);

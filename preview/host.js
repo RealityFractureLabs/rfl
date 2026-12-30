@@ -158,7 +158,10 @@ document.fonts?.ready.then(() => { hudDirty = true; });
 let audio, playAt = 0;
 function unlock() {
   if (!audio) try { audio = new AudioContext({ sampleRate: U32[head + 24], latencyHint: 'interactive' }); } catch { return; }
-  if (audio.state === 'suspended') audio.resume();
+  if (audio.state === 'suspended' || audio.state === 'interrupted') {
+    // Let another real gesture retry if the OS still owns the audio route.
+    void audio.resume().catch(() => {});
+  }
 }
 function sound() {
   const n = U32[head + 23];
@@ -179,7 +182,7 @@ const IN_WIDE_KEYS = 1 << 30; // tells the game that Ö and Ä arrive here; the 
 const IN_BOT = /[?&]watch\b/.test(location.search) ? 1 << 29 : 0; // the game plays itself, for looking at it
 const held = [0, 0], pressed = [0, 0], mouse = { x: 0, y: 0, dx: 0, dy: 0, wheel: 0, b: 0, p: 0 };
 const touches = new Map();
-let touch = matchMedia('(pointer: coarse)').matches, open = false;
+let touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && innerWidth < 1000, open = false;
 const setTouch = on => { touch = on; root.classList.toggle('touch', on); $('info').textContent = on ? '?' : 'Controls'; keysList(); };
 addEventListener('keydown', e => {
   const k = CODES[e.code];
@@ -215,16 +218,18 @@ canvas.addEventListener('pointermove', e => {
   const t = touches.get(e.pointerId); if (t) { t.x = e.clientX; t.y = e.clientY; }
 });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => {
-  unlock();
+  if (n === 'pointerup') unlock();
   const t = touches.get(e.pointerId);
   if (t) { if (n === 'pointerup') { t.x = e.clientX; t.y = e.clientY; } t.flags |= 2; } else if (e.pointerType !== 'touch') buttons(e);
 });
+// Touch releases can be the first activation the browser accepts.
+for (const name of ['touchend', 'click']) canvas.addEventListener(name, unlock, { passive: true });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('wheel', e => { mouse.wheel += e.deltaY; e.preventDefault(); }, { passive: false });
 
 function keysList() {
   const rows = touch
-    ? [['Drag left side', 'Move, hold at the edge to run'], ['Push and hold right side', 'Shoot'], ['Disc button', 'Hold to lock targets, let go to send it'], ['Hold still on the right', 'Aim a grenade, let go to throw'], ['Buttons on the right', 'Change weapon, grenade or big bomb'], ['Knife button', 'Near an enemy: tap to stab, hold behind them to turn them'], ['Squad at the top', 'Tap one to pick, again for a menu of orders'], ['Jump button', 'Up on low green blocks'], ['Swipe left side', 'Dash']]
+    ? [['Drag left side', 'Move, hold at the edge to run'], ['Push and hold right side', 'Shoot'], ['Disc button', 'Hold to lock targets, let go to send it'], ['Throw', 'Drag toward your target. Release to throw.'], ['Bottom strips', 'Tap to cycle weapons or change what you throw.'], ['Knife button', 'Near an enemy: tap to stab, hold behind them to turn them'], ['Squad at the top', 'Tap one to pick, again for a menu of orders'], ['Jump button', 'Up on low green blocks'], ['Swipe left side', 'Dash']]
     : [['WASD', 'Move, twice to sprint'], ['L P Ö Ä', 'Shoot left, up, down, right'], ['Arrows', 'Shoot, with help aiming'], ['Mouse', 'Aim and shoot. Held on a target for 2 s it hits dead on'], ['V', 'Knife. Hold it near someone who has not seen you to turn them'], ['Left Shift', 'Crouch. Again: lie flat. Again: get up'], ['Space', 'Jump over low green walls'], ['E', 'Throw a grenade, hold to aim'], ['Z', 'Change what E throws: grenade, flashbang, smoke'], ['1 to 4', 'Pick one of your squad. Again, or held: a menu of orders'], ['X or the key left of 1', 'Pick the whole squad. Again: their menu'], ['R', 'Turn a barricade while you place it'], ['Right button', 'Send the next one, or hold for the closest. Drag a soldier to a place. Holding one, two left clicks mark his sector of fire'], ['G', 'They stay, or follow'], ['F', 'Big bomb, breaks walls'], ['Q', 'Seeker disc: hold to lock targets, let go to send it'], ['5 to 0, H or wheel', 'Pistol, Magnum, machine gun, heavy gun, shotgun, laser gun, H bazooka'], ['C', 'Motion scanner on or off'], ['B', 'Light on your weapon on or off'], ['R', 'Reload'], ['Tab', 'Pause, and choose I J K L instead'], ['T', 'Sliders in the lab'], ['M', 'Music']];
   $('keys').innerHTML = rows.map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
 }
@@ -294,7 +299,7 @@ function frame(now) {
     if (out & RENDER && !lost) { render(); pictureOps(); hud(); stats.renders++; }
   } catch (e) { fail('The game stopped: ' + e.message + '. Reload the page to continue.'); throw e; }
 }
-document.addEventListener('visibilitychange', () => { release(); if (audio) document.hidden ? audio.suspend() : audio.resume(); });
+document.addEventListener('visibilitychange', () => { release(); if (audio) { if (document.hidden) void audio.suspend().catch(() => {}); else unlock(); } });
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; });
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 

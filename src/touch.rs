@@ -123,7 +123,7 @@ impl Game {
         let (big, small) = (40.0, 31.0);
         // The action in the corner, dodge beside it, throw and disc above.
         let (x, y) = (w - 14.0 - big, h - foot - big);
-        let mut p = [(x, y, big), (x - big - 12.0 - small, y + big - small, small), (x + big - small, y - big - 12.0 - small, small), (x - big * 0.5 - 12.0 - small, y - big * 0.5 - 6.0 - small, small)];
+        let mut p = [(x, y, big), (x - big - 12.0 - small, y + big - small, small), (x + big - small, y - big - 12.0 - small, small), (x - big - 12.0 - small, y - big - 12.0 - small, small)];
         if self.gest.swap { for q in p.iter_mut() { q.0 = w - q.0 } }
         p
     }
@@ -178,7 +178,7 @@ impl Game {
             let k = if self.big && world.has_big() { 1.0 - world.pl.big_cd / BIG_COOLDOWN } else { 1.0 - world.pl.lob_cd / world.lob_cooldown() };
             let none = !world.lab && !self.big && [world.pl.nades, world.pl.flashes, world.pl.smokes, world.pl.mines, world.pl.wires][self.toss as usize % 5] == 0;
             pad(ui, pads[2], 0x7a5a1f, if none { 0.3 } else { 0.8 });
-            label(ui, pads[2], "Throw", if none { "" } else { "pull" }, if none { 0.5 } else { 1.0 });
+            label(ui, pads[2], "Throw", if none { "" } else { "drag" }, if none { 0.5 } else { 1.0 });
             bar(ui, pads[2], k, 0xffc14d);
             hit(ui, B_LOB, pads[2]);
         }
@@ -190,8 +190,11 @@ impl Game {
         // What is in hand, and what a throw throws. A tap changes it.
         let reload = world.pl.mag_t > 0.0;
         let full = world.pl.mag as f32 / world.mag_cap() as f32;
-        let (cw, ch) = (if tall { (w - 44.0) * 0.5 } else { 150.0 }, 42.0);
-        let x0 = if tall { 14.0 } else { w * 0.5 - cw - 30.0 };
+        let (cw, ch) = (if tall { (w - 44.0) * 0.5 } else { ((w - 206.0) * 0.32).clamp(110.0, 150.0) }, 42.0);
+        let x0 = if tall { 14.0 } else {
+            let start = (w * 0.5 - cw - 8.0).min(w - 186.0 - 2.0 * cw - 16.0).max(6.0);
+            if self.gest.swap { w - start - 2.0 * cw - 16.0 } else { start }
+        };
         let y = h - if tall { 58.0 } else { 50.0 };
         let left = [world.pl.nades, world.pl.flashes, world.pl.smokes, world.pl.mines, world.pl.wires][self.toss as usize % 5];
         let big = self.big && world.has_big();

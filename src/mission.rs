@@ -10,8 +10,8 @@ const B_START: u16 = 34;
 pub const B_GATE: u16 = 89;
 pub const B_GATE_ID: u16 = 90;
 const B_ROLL: u16 = 35;
-const B_MAP: u16 = 36;
-const B_SWITCH: u16 = 37;
+pub(super) const B_MAP: u16 = 36;
+pub(super) const B_SWITCH: u16 = 37;
 const B_RETRY: u16 = 38;
 const B_TEAM: u16 = 39;
 const B_HOLD: u16 = 88;
@@ -386,10 +386,16 @@ impl Game {
             let y = if h < 480.0 { h - 112.0 } else if touch { (h * 0.36).max(if tall { 300.0 } else { 0.0 }) } else { h - 90.0 * u };
             // Upright a long one takes two lines rather than tiny letters.
             if tall && t.len() > 46 { ui.rect(14.0, y - 9.0, w - 28.0, 54.0, c(crate::style::PANEL, 0.86)); ui.wrap(1, w * 0.5, y, w - 50.0, 15.0, c(crate::style::GOLD, 1.0), t); }
-            else if h < 480.0 && bw > w - 420.0 { ui.rect(210.0, y - 9.0, w - 420.0, 50.0, c(crate::style::PANEL, 0.86)); ui.wrap(1, w * 0.5, y, w - 444.0, 14.0, c(crate::style::GOLD, 1.0), t); }
+            else if h < 480.0 && bw > w - 420.0 {
+                // Leave room for two or three lines above the equipment row.
+                let width = (w - 300.0).max(160.0);
+                let y = h - 132.0;
+                ui.rect((w - width) * 0.5, y - 6.0, width, 65.0, c(crate::style::PANEL, 0.86));
+                ui.wrap(1, w * 0.5, y, width - 18.0, 13.0, c(crate::style::GOLD, 1.0), t);
+            }
             else { ui.rect((w - bw) * 0.5, y - 8.0, bw, fs + 17.0, c(crate::style::PANEL, 0.86)); ui.text(1, true, w * 0.5, y, fs, c(crate::style::GOLD, 1.0), t) }
         }
-        if touch {
+        if touch && self.co.role != 2 {
             let (x, y) = (14.0, top + ch + 10.0);
             self.row_y = y;
             ui.button(B_MAP, x, y, 72.0, 44.0, if map { "Close" } else { "Map" }, 15.0, false);

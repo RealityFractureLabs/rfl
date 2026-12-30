@@ -22,9 +22,8 @@ pub const CONTROL_LIT: u32 = 0x3c5273;
 
 // ---- the title ---------------------------------------------------------------
 pub const NAME: &str = "RFL";
-pub const EDITION: &str = "Alpha 01";
-/// Said in the corner for as long as the title has no picture.
-pub const PENDING: &str = "title art pending";
+pub const EDITION: &str = "Alpha 02";
+
 
 // ---- the menu round a soldier --------------------------------------------------
 /// CSS pixels on a screen 720 high; `hover.rs` scales them all together.

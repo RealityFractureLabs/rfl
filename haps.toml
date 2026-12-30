@@ -1,4 +1,4 @@
 name = "rfl"
-version = "0.103.0"
+version = "0.104.0"
 target = "iris-game-v1"
 description = "Lead a squad into bases that fight back, reach the portal, and hold the line."

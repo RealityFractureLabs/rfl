@@ -81,7 +81,7 @@ impl Game {
         let s = self.world.stand;
         let low = h < 480.0;
         let tall = self.view.portrait();
-        let forge = self.raise && self.can_forge();
+        let forge = self.co.role == 0 && self.raise && self.can_forge();
         let bad = if self.place.is_some_and(own) { self.plan_bad(touch) } else { 0 };
         // Everything that hangs over a place in the world.
         let world = &self.world;
@@ -125,7 +125,7 @@ impl Game {
         let (lx, ly) = if touch { (14.0, y + if tall { 82.0 } else { 50.0 }) } else { (x, y + bh + 5.0) };
         let spot = |k: usize| if touch { (lx + (k % 2) as f32 * 126.0, ly + (k / 2) as f32 * 49.0) } else { (lx, ly + k as f32 * (bh + 5.0)) };
         let lw = if touch { 120.0 } else { bw + 26.0 };
-        if !self.map && s.talk == 0 && s.act != OVER {
+        if self.co.role != 2 && !self.map && s.talk == 0 && s.act != OVER {
             let t = Txt::new().s(if touch { "Build (" } else { "N: build (" }).i(s.parts as i64).s(")");
             ui.button(B_RAISE, x, y, bw, bh, t.str(), 14.0, open || s.act == PREPARE);
             if open {

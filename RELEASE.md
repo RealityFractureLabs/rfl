@@ -1,9 +1,9 @@
-# RFL Alpha 01 · v0.103.0
+# RFL Alpha 02 RC1 · v0.104.0
 
-A tactical action alpha with a procedural run, The Compound and The Gate. Experimental co-op may still show lag and synchronization defects.
+This candidate improves the title layout on short screens, separates touch targets and restores touch interactions for discoveries and co-op host actions. Mobile support and network play remain experimental.
 
-Development source `c8bca156ed4b250bffd75f821af3b3d53feb435c`.
+The standalone preview retries audio activation on touch release and after interruption. Iris manages its own audio. The reported iOS silence remains under investigation.
 
-Game/game.wasm SHA-256 `3747eb55f555f09772d86711325acbbd6a16442f76fdabd0bfae5afbd53f3765`.
+The save format and game identifier are unchanged. Keep v0.103.0 available for rollback.
 
-The proposed release attaches the existing Iris runtime ZIP. The curated Git snapshot excludes private history and unpublished experiment files. The tag is on the curated snapshot. The development commit above identifies its source.
+Game/game.wasm SHA-256 `cfcdba6a6f76deaef085e944bc3557c427c93e8d850ba3462c783d6a8c71f47f`.
