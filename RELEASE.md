@@ -1,6 +1,6 @@
-# RFL Alpha 02 RC1 · v0.104.0
+# RFL Alpha 02 · v0.104.0
 
-This candidate improves the title layout on short screens, separates touch targets and restores touch interactions for discoveries and co-op host actions. Mobile support and network play remain experimental.
+This release improves the title layout on short screens, separates touch targets and restores touch interactions for discoveries and co-op host actions. Mobile support and network play remain experimental.
 
 The standalone preview retries audio activation on touch release and after interruption. Iris manages its own audio. The reported iOS silence remains under investigation.
 
